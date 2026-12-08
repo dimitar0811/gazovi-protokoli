@@ -673,10 +673,22 @@ details.compact-details[open]>summary:before{content:"−"}
     <p style="margin:0 0 22px;color:#607080">Изберете раздел</p>
     <button id="homeProtocolBtn" type="button" onclick="openProtocolSection()" style="display:block;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">1. Протоколи за изразходване на газ</button>
     <button id="homeDailyBtn" type="button" onclick="openDailySection()" style="display:block;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">2. Дневни протоколи</button>
+    <button id="homeCashBtn" type="button" onclick="openCashModule()" style="display:none;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">4. Каса – приходи и разходи (Чепеларе)</button>
     <button id="homeInvoicingBtn" type="button" onclick="openInvoicingSection()" style="display:none;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">3. Протоколи за фактуриране</button>
   </div>
 </div>
-<div id="userBar" class="user-bar" style="display:none">
+<div id="cashModal" style="display:none;position:fixed;inset:0;z-index:15000;background:#eef3f7;overflow:auto;padding:12px">
+<div style="max-width:900px;margin:auto;background:white;border-radius:12px;padding:14px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:4px 0;color:#123b60">Каса – Чепеларе</h2><button class="secondary" onclick="closeCashModule()">Назад</button></div>
+<div class="section"><div class="grid"><div class="span2"><label>Месец</label><input id="cashMonth" type="month" value="2026-10" onchange="loadCashMonth()"></div><div class="span4" style="display:flex;align-items:end;gap:6px;flex-wrap:wrap"><button onclick="newCashMonth()">Нов месец</button><button class="secondary" onclick="loadCashMonth()">Отвори архив</button></div></div></div>
+<div class="section"><h3>Добави операция</h3><div class="grid">
+<div class="span2"><label>Дата</label><input id="cashDate" type="date"></div><div class="span4"><label>Описание</label><input id="cashDescription" placeholder="Например: гориво за колата"></div>
+<div class="span2"><label>Получени (€)</label><input id="cashIncome" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="span2"><label>Разходи (€)</label><input id="cashExpense" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="span2" style="display:flex;align-items:end"><button onclick="addCashEntry()" style="width:100%">Добави</button></div></div></div>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px" id="cashTable"><thead><tr style="background:#e8f0f7"><th style="padding:8px;text-align:left">Дата</th><th style="padding:8px;text-align:left">Описание</th><th style="padding:8px;text-align:right">Получени €</th><th style="padding:8px;text-align:right">Разходи €</th><th class="no-print"></th></tr></thead><tbody id="cashRows"></tbody></table></div>
+<div class="section" style="background:#edf7f0"><div class="grid"><div class="span2">Общо получени<br><b id="cashTotalIncome">0,00 €</b></div><div class="span2">Общо разходи<br><b id="cashTotalExpense">0,00 €</b></div><div class="span2">Остатък<br><b id="cashBalance">0,00 €</b></div></div></div>
+<div class="actions no-print"><button onclick="saveCashEntries()">Запази промените</button><button onclick="shareCashImage()">Изпрати във Viber / Сподели снимка</button><button class="secondary" onclick="downloadCashImage()">Запази снимката</button></div>
+<p id="cashStatus" style="font-size:13px;color:#526477"></p>
+</div></div><div id="userBar" class="user-bar" style="display:none">
   <span id="userEmail"></span>
   <button type="button" class="secondary" id="adminAccessBtn" style="display:none" onclick="manageAccess()">Управление на достъпа</button>
   <button type="button" class="secondary" onclick="shareApp()">Сподели приложението</button>
@@ -911,6 +923,7 @@ async function showHomeMenu(){
   $('homeProtocolBtn').style.display='block';
   $('homeDailyBtn').style.display=isAccountingRole()?'none':'block';
   $('homeInvoicingBtn').style.display=(isAccountingRole()||currentUserRole==='admin')?'block':'none';
+  $('homeCashBtn').style.display=currentUserRole==='admin'?'block':'none';
   $('homeMenu').style.display='block';
 }
 function openInvoicingSection(){
@@ -1938,6 +1951,76 @@ load();setLang('bg');applyProtocolType(protocolType);try{setupCompactMode()}catc
 function pickDate(id){const p=$(id+'Picker'),field=$(id);if(!p||!field)return;p.value=toISODate(field.value)||'';p.onchange=()=>{if(p.value)field.value=formatBGDate(p.value);};try{if(typeof p.showPicker==='function')p.showPicker();else p.click();}catch(e){p.click();}}
 function wireDates(){['date','cd','cv','md','mv'].forEach(id=>{const field=$(id),picker=$(id+'Picker');if(!field)return;if(picker)picker.addEventListener('change',()=>{if(picker.value)field.value=formatBGDate(picker.value);});});}
 wireDates();
+
+/* Касова отчетност – Чепеларе */
+let cashEntries=[];
+const cashFmt=n=>(Number(n)||0).toLocaleString('bg-BG',{minimumFractionDigits:2,maximumFractionDigits:2});
+function openCashModule(){
+ if(currentUserRole!=='admin'){alert('Касовият отчет е достъпен само за администратора.');return;}
+ $('homeMenu').style.display='none';$('cashModal').style.display='block';
+ $('cashDate').value=new Date().toISOString().slice(0,10);loadCashMonth();
+}
+function closeCashModule(){$('cashModal').style.display='none';showHomeMenu();}
+function cashMonthLabel(){const v=$('cashMonth').value;if(!v)return '';const [y,m]=v.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('bg-BG',{month:'long',year:'numeric'});}
+function renderCash(){
+ const body=$('cashRows');body.innerHTML='';
+ let inc=0,exp=0;
+ cashEntries.sort((a,b)=>(a.entry_date||'').localeCompare(b.entry_date||''));
+ cashEntries.forEach((e,i)=>{inc+=Number(e.income)||0;exp+=Number(e.expense)||0;
+ const tr=document.createElement('tr');tr.style.borderBottom='1px solid #dce3e9';
+ [e.entry_date||'',e.description||''].forEach(v=>{const td=document.createElement('td');td.style.padding='8px';td.textContent=v;tr.appendChild(td);});
+ for(const v of [Number(e.income)||0,Number(e.expense)||0]){const td=document.createElement('td');td.style.padding='8px';td.style.textAlign='right';td.textContent=v?cashFmt(v):'—';tr.appendChild(td);}
+ const td=document.createElement('td');td.className='no-print';const b=document.createElement('button');b.textContent='Изтрий';b.className='secondary';b.onclick=()=>{if(confirm('Да изтрия ли операцията?')){cashEntries.splice(i,1);renderCash();}};td.appendChild(b);tr.appendChild(td);body.appendChild(tr);
+ });
+ $('cashTotalIncome').textContent=cashFmt(inc)+' €';$('cashTotalExpense').textContent=cashFmt(exp)+' €';$('cashBalance').textContent=cashFmt(inc-exp)+' €';
+}
+async function loadCashMonth(){
+ if(!currentUser||currentUserRole!=='admin')return;
+ $('cashStatus').textContent='Зареждане…';
+ const month=$('cashMonth').value;
+ const {data,error}=await sb.from('cash_entries').select('*').eq('user_id',currentUser.id).eq('month_key',month).order('entry_date');
+ if(error){cashEntries=[];renderCash();$('cashStatus').textContent='Неуспешно зареждане: '+error.message+' (необходимо е първо да се изпълни SQL настройката).';return;}
+ cashEntries=data||[];renderCash();$('cashStatus').textContent='Архив: '+cashMonthLabel()+'. Записите са в облака.';
+}
+async function addCashEntry(){
+ const description=$('cashDescription').value.trim(),date=$('cashDate').value,income=Number($('cashIncome').value)||0,expense=Number($('cashExpense').value)||0;
+ if(!description||!date||(!income&&!expense)){alert('Попълни дата, описание и сума в приход или разход.');return;}
+ if(income<0||expense<0|| (income&&expense)){alert('Въведи положителна сума само в едната колона.');return;}
+ if(date.slice(0,7)!==$('cashMonth').value){alert('Датата трябва да е в избрания месец.');return;}
+ cashEntries.push({entry_date:date,description,income,expense});$('cashDescription').value='';$('cashIncome').value='';$('cashExpense').value='';renderCash();
+}
+async function saveCashEntries(){
+ if(!currentUser||currentUserRole!=='admin')return;
+ const month=$('cashMonth').value;
+ const {error:delError}=await sb.from('cash_entries').delete().eq('user_id',currentUser.id).eq('month_key',month);
+ if(delError){$('cashStatus').textContent='Грешка при запис: '+delError.message;return;}
+ if(cashEntries.length){
+ const rows=cashEntries.map(e=>({user_id:currentUser.id,month_key:month,entry_date:e.entry_date,description:e.description,income:Number(e.income)||0,expense:Number(e.expense)||0}));
+ const {error}=await sb.from('cash_entries').insert(rows);
+ if(error){$('cashStatus').textContent='Грешка при запис: '+error.message;return;}
+ }
+ $('cashStatus').textContent='Записано успешно в облачния архив.';await loadCashMonth();
+}
+function cashImageCanvas(){
+ const rows=cashEntries.slice().sort((a,b)=>(a.entry_date||'').localeCompare(b.entry_date||''));const scale=2,w=1000,rowH=62,h=300+rows.length*rowH;
+ const c=document.createElement('canvas');c.width=w*scale;c.height=h*scale;const x=c.getContext('2d');x.scale(scale,scale);x.fillStyle='#fff';x.fillRect(0,0,w,h);
+ x.fillStyle='#123b60';x.fillRect(0,0,w,100);x.fillStyle='#fff';x.textAlign='center';x.font='bold 34px Arial';x.fillText('ПРИХОДИ И РАЗХОДИ – ЧЕПЕЛАРЕ',w/2,43);x.font='24px Arial';x.fillText(cashMonthLabel(),w/2,78);
+ x.fillStyle='#e8f0f7';x.fillRect(30,125,w-60,48);x.fillStyle='#123b60';x.textAlign='left';x.font='bold 19px Arial';x.fillText('Описание',50,156);x.textAlign='right';x.fillText('Получени (€)',710,156);x.fillText('Разходи (€)',940,156);
+ let inc=0,exp=0;rows.forEach((e,i)=>{const y=205+i*rowH;x.fillStyle=i%2?'#f7f9fb':'#fff';x.fillRect(30,y-30,w-60,rowH);x.fillStyle='#263746';x.textAlign='left';x.font='18px Arial';x.fillText((e.entry_date||'')+'  '+e.description,50,y,620);x.textAlign='right';x.fillText(e.income?cashFmt(e.income):'—',710,y);x.fillText(e.expense?cashFmt(e.expense):'—',940,y);inc+=Number(e.income)||0;exp+=Number(e.expense)||0;});
+ const y=220+rows.length*rowH;x.fillStyle='#edf7f0';x.fillRect(30,y-25,w-60,105);x.fillStyle='#123b60';x.textAlign='left';x.font='bold 20px Arial';x.fillText('ОБЩО ПОЛУЧЕНИ: '+cashFmt(inc)+' €',55,y+8);x.fillText('ОБЩО РАЗХОДИ: '+cashFmt(exp)+' €',55,y+42);x.fillText('ОСТАТЪК: '+cashFmt(inc-exp)+' €',55,y+76);return c;
+}
+async function downloadCashImage(){const c=cashImageCanvas();const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='kasa-chepelare-'+$('cashMonth').value+'.png';a.click();}
+async function shareCashImage(){
+ const c=cashImageCanvas();const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob){alert('Не успях да създам снимката.');return;}
+ const file=new File([blob],'kasa-chepelare-'+$('cashMonth').value+'.png',{type:'image/png'});
+ if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){try{await navigator.share({files:[file],title:'Каса – Чепеларе',text:'Отчет '+cashMonthLabel()});}catch(e){if(e.name!=='AbortError')alert('Споделянето не бе успешно: '+e.message);}}
+ else downloadCashImage();
+}
+function newCashMonth(){
+ const current=$('cashMonth').value;if(!current)return;
+ const [y,m]=current.split('-').map(Number);const next=new Date(y,m,1);$('cashMonth').value=next.getFullYear()+'-'+String(next.getMonth()+1).padStart(2,'0');$('cashDate').value=$('cashMonth').value+'-01';loadCashMonth();
+}
+
 </script>
 </body>
 </html>
