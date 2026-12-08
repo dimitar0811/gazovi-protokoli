@@ -9,8 +9,25 @@ create table if not exists public.cash_entries (
  expense numeric(12,2) not null default 0 check (expense >= 0),
  created_at timestamptz not null default now(),
  check (not (income > 0 and expense > 0)),
- check (to_char(entry_date,'YYYY-MM') = month_key)
 );
+
+-- Позволява датата на операцията да е извън отчетния месец.
+-- month_key продължава да определя в кой месечен отчет принадлежи записът.
+do $
+declare
+ c record;
+begin
+ for c in
+  select conname
+  from pg_constraint
+  where conrelid = 'public.cash_entries'::regclass
+    and contype = 'c'
+    and pg_get_constraintdef(oid) like '%to_char(entry_date%'
+ loop
+  execute format('alter table public.cash_entries drop constraint %I', c.conname);
+ end loop;
+end $;
+
 alter table public.cash_entries enable row level security;
 drop policy if exists "cash_owner_select" on public.cash_entries;
 drop policy if exists "cash_owner_insert" on public.cash_entries;
