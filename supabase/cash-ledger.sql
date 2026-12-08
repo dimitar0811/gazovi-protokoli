@@ -8,12 +8,12 @@ create table if not exists public.cash_entries (
  income numeric(12,2) not null default 0 check (income >= 0),
  expense numeric(12,2) not null default 0 check (expense >= 0),
  created_at timestamptz not null default now(),
- check (not (income > 0 and expense > 0)),
+ check (not (income > 0 and expense > 0))
 );
 
 -- Позволява датата на операцията да е извън отчетния месец.
 -- month_key продължава да определя в кой месечен отчет принадлежи записът.
-do $
+do $$
 declare
  c record;
 begin
@@ -26,7 +26,7 @@ begin
  loop
   execute format('alter table public.cash_entries drop constraint %I', c.conname);
  end loop;
-end $;
+end $$;
 
 alter table public.cash_entries enable row level security;
 drop policy if exists "cash_owner_select" on public.cash_entries;
