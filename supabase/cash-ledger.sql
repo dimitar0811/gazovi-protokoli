@@ -2,7 +2,7 @@
 create table if not exists public.cash_entries (
  id uuid primary key default gen_random_uuid(),
  user_id uuid not null references auth.users(id) on delete cascade,
- month_key text not null check (month_key ~ '^\\d{4}-\\d{2}$'),
+ month_key text not null,
  entry_date date not null,
  description text not null,
  income numeric(12,2) not null default 0 check (income >= 0),
@@ -10,6 +10,10 @@ create table if not exists public.cash_entries (
  created_at timestamptz not null default now(),
  check (not (income > 0 and expense > 0))
 );
+
+-- Поправя проверката за формат YYYY-MM и за вече създадена таблица.
+alter table public.cash_entries drop constraint if exists cash_entries_month_key_check;
+alter table public.cash_entries add constraint cash_entries_month_key_check check (month_key ~ '^[0-9]{4}-[0-9]{2}$');
 
 -- Позволява датата на операцията да е извън отчетния месец.
 -- month_key продължава да определя в кой месечен отчет принадлежи записът.
