@@ -2041,11 +2041,33 @@ function cashImageCanvas(){
  const y=220+rows.length*rowH;x.fillStyle='#edf7f0';x.fillRect(30,y-25,w-60,105);x.fillStyle='#123b60';x.textAlign='left';x.font='bold 20px Arial';x.fillText('ОБЩО ПОЛУЧЕНИ: '+cashFmt(inc)+' €',55,y+8);x.fillText('ОБЩО РАЗХОДИ: '+cashFmt(exp)+' €',55,y+42);x.fillText('ОСТАТЪК: '+cashFmt(inc-exp)+' €',55,y+76);return c;
 }
 async function downloadCashImage(){const c=cashImageCanvas();const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='kasa-chepelare-'+$('cashMonth').value+'.png';a.click();}
-async function shareCashImage(){
- const c=cashImageCanvas();const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob){alert('Не успях да създам снимката.');return;}
- const file=new File([blob],'kasa-chepelare-'+$('cashMonth').value+'.png',{type:'image/png'});
- if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){try{await navigator.share({files:[file],title:'Каса – Чепеларе',text:'Отчет '+cashMonthLabel()});}catch(e){if(e.name!=='AbortError')alert('Споделянето не бе успешно: '+e.message);}}
- else downloadCashImage();
+function shareCashImage(){
+ try{
+  // Генерираме PNG синхронно, за да остане заявката за споделяне в потребителското действие.
+  const c=cashImageCanvas();
+  const dataUrl=c.toDataURL('image/png');
+  const base64=dataUrl.split(',')[1];
+  const binary=atob(base64);
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const blob=new Blob([bytes],{type:'image/png'});
+  const file=new File([blob],'kasa-chepelare-'+$('cashMonth').value+'.png',{type:'image/png'});
+  const shareData={files:[file],title:'Каса – Чепеларе',text:'Отчет '+cashMonthLabel()};
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+   // ВАЖНО: navigator.share се извиква преди await/асинхронна операция.
+   const sharePromise=navigator.share(shareData);
+   sharePromise.catch(e=>{
+    if(e&&e.name==='AbortError')return;
+    downloadCashImage();
+    alert('Споделянето не бе прието от браузъра. Снимката е изтеглена и можеш да я прикачиш във Viber.');
+   });
+  }else{
+   downloadCashImage();
+   alert('Браузърът не поддържа директно споделяне. Снимката е изтеглена и можеш да я прикачиш във Viber.');
+  }
+ }catch(e){
+  alert('Не успях да подготвя снимката: '+(e&&e.message?e.message:'неизвестна грешка'));
+ }
 }
 function newCashMonth(){
  const current=$('cashMonth').value;if(!current)return;
