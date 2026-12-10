@@ -673,13 +673,13 @@ details.compact-details[open]>summary:before{content:"−"}
     <p style="margin:0 0 22px;color:#607080">Изберете раздел</p>
     <button id="homeProtocolBtn" type="button" onclick="openProtocolSection()" style="display:block;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">1. Протоколи за изразходване на газ</button>
     <button id="homeDailyBtn" type="button" onclick="openDailySection()" style="display:block;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">2. Дневни протоколи</button>
-    <button id="homeCashBtn" type="button" onclick="openCashModule()" style="display:none;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">4. Каса – приходи и разходи (Чепеларе)</button>
+    <button id="homeCashBtn" type="button" onclick="openCashModule()" style="display:none;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">4. Каса – получени пари и разходи (Чепеларе)</button>
     <button id="homeInvoicingBtn" type="button" onclick="openInvoicingSection()" style="display:none;width:100%;padding:20px 14px;margin:12px 0;font-size:18px;white-space:normal">3. Протоколи за фактуриране</button>
   </div>
 </div>
 <div id="cashModal" style="display:none;position:fixed;inset:0;z-index:15000;background:#eef3f7;overflow:auto;padding:12px">
 <div style="max-width:900px;margin:auto;background:white;border-radius:12px;padding:14px">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:4px 0;color:#123b60">Каса – Чепеларе</h2><button class="secondary" onclick="closeCashModule()">Назад</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:4px 0;color:#123b60">Каса – получени пари и разходи – Чепеларе</h2><button class="secondary" onclick="closeCashModule()">Назад</button></div>
 <div class="section"><div class="grid"><div class="span2"><label>Месец</label><input id="cashMonth" type="month" value="2026-12" onchange="loadCashMonth()"></div><div class="span4" style="display:flex;align-items:end;gap:6px;flex-wrap:wrap"><button onclick="newCashMonth()">Нов месец</button><button class="secondary" onclick="loadCashMonth()">Отвори архив</button></div></div></div>
 <div class="section"><h3>Добави операция</h3><div class="grid">
 <div class="span2"><label>Дата</label><input id="cashDate" type="date"></div><div class="span4"><label>Описание</label><input id="cashDescription" placeholder="Например: гориво за колата"></div>
